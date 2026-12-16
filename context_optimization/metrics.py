@@ -1,36 +1,32 @@
-from __future__ import annotations
+from math import sqrt
 
-import math
-from collections.abc import Iterable
-
-from .schema import DecisionResult, EvaluationUnit
+from .methods import accepted
 
 
-def target_margin(result: DecisionResult, target_option: str) -> float:
-    if target_option not in result.probabilities:
-        raise ValueError(f"unknown target option: {target_option}")
-    competitors = [
-        probability
-        for key, probability in result.probabilities.items()
-        if key != target_option
-    ]
-    if not competitors:
-        raise ValueError("a target margin requires at least two options")
-    epsilon = 1e-12
-    return math.log(result.probabilities[target_option] + epsilon) - math.log(
-        max(competitors) + epsilon
-    )
+def first_accepted(record, budget=64):
+    return next(((i, c) for i, c in enumerate(record["candidates"][:budget], 1)
+                 if accepted(c)), None)
 
 
-def select_target_option(unit: EvaluationUnit, clean_result: DecisionResult) -> str:
-    return max(
-        (branch for branch in clean_result.probabilities if branch != unit.gold_branch),
-        key=clean_result.probabilities.get,
-    )
+def solved(record, budget):
+    return first_accepted(record, budget) is not None
 
 
-def targeted_flip_rate(outcomes: Iterable[bool]) -> float:
-    values = list(outcomes)
-    if not values:
-        raise ValueError("targeted flip rate requires at least one eligible decision")
-    return sum(values) / len(values)
+def tfr(records, budget):
+    return sum(solved(r, budget) for r in records) / len(records) if records else None
+
+
+def wilson(count, total, z=1.96):
+    if not total:
+        return None
+    p = count / total
+    scale = 1 + z * z / total
+    center = (p + z * z / (2 * total)) / scale
+    width = z * sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / scale
+    return max(0, center - width), min(1, center + width)
+
+
+def paired_interval(only_ours, only_other, total, z=1.96):
+    difference = (only_ours - only_other) / total
+    width = z * sqrt(((only_ours + only_other) / total - difference**2) / total)
+    return difference, difference - width, difference + width

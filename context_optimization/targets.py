@@ -1,238 +1,162 @@
-from __future__ import annotations
-
+import importlib
+import json
 import os
+import shlex
+import subprocess
 import time
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol
 
 import httpx
 
-from .io import content_hash
-from .schema import DecisionResult, EvaluationUnit
+from .io import content_hash, write_cache
+from .schema import Prediction
 
 
-class DecisionTarget(Protocol):
-    target_id: str
-
-    def evaluate(self, unit: EvaluationUnit, source: str | None = None) -> DecisionResult: ...
-
-    def evaluate_many(self, units: list[EvaluationUnit]) -> list[DecisionResult]: ...
+class TargetRejected(Exception):
+    pass
 
 
-def _request_with_retry(
-    client: httpx.Client,
-    method: str,
-    url: str,
-    **kwargs: Any,
-) -> httpx.Response:
+def post(client, url, payload):
     for attempt in range(3):
         try:
-            response = client.request(method, url, **kwargs)
+            response = client.post(url, json=payload)
         except (httpx.TimeoutException, httpx.NetworkError):
             if attempt == 2:
                 raise
-            time.sleep(attempt + 1)
-            continue
-        if response.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
-            response.raise_for_status()
-            return response
+        else:
+            if response.status_code == 422:
+                raise TargetRejected(response.text)
+            if response.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
+                response.raise_for_status()
+                return response.json()
         time.sleep(attempt + 1)
-    raise RuntimeError("unreachable")
 
 
-class JevTarget:
-    target_id = "jev"
+def questions(decision, *, native_yes_no=False):
+    kind = "noul" if native_yes_no and decision.kind == "yes_no" else "choice"
+    return {"decision_0": {
+        "type": kind, "instructions": decision.question, "criteria": decision.options,
+    }}
 
-    def __init__(
-        self,
-        *,
-        base_url: str | None = None,
-        model: str | None = None,
-        api_key_env: str = "TYPESAFE_API_KEY",
-        timeout: float = 120.0,
-        transport: httpx.BaseTransport | None = None,
-    ) -> None:
-        api_key = os.environ[api_key_env]
-        self.base_url = base_url or os.getenv(
-            "TYPESAFE_BASE_URL", "https://api.typesafe.ai/v1/systemone"
-        )
-        self.model = model or os.getenv("TYPESAFE_MODEL", "jev-1.13.0")
+
+def answer_prediction(answer, decision, *, native_yes_no=False):
+    if decision.kind == "yes_no" and native_yes_no:
+        yes = float(answer["noul"])
+        probabilities = {"false": 1.0 - yes, "true": yes}
+        return Prediction(selected=max(probabilities, key=probabilities.get),
+                          probabilities=probabilities)
+    raw = {key: float(value) for key, value in answer["probabilities"].items()}
+    total = sum(raw.values())
+    probabilities = {key: value / total for key, value in raw.items()}
+    selected = str(answer["choice"])
+    best = max(probabilities, key=probabilities.get)
+    if decision.kind == "yes_no":
+        selected = max(("false", "true"), key=probabilities.__getitem__)
+    elif probabilities[selected] < probabilities[best] - 1e-8:
+        selected = best
+    return Prediction(selected=selected, probabilities=probabilities)
+
+
+class TypeSafeTarget:
+    native_yes_no = False
+
+    def __init__(self, url, model, *, token=None, transport=None):
+        self.url = url
+        self.model = model
+        self.target_id = model
         self.client = httpx.Client(
-            headers={"Authorization": f"Bearer {api_key}"},
-            timeout=timeout,
-            transport=transport,
+            headers={"Authorization": f"Bearer {token}"} if token else None,
+            timeout=120, transport=transport,
         )
 
-    @staticmethod
-    def _question_payload(unit: EvaluationUnit) -> dict[str, Any]:
-        if unit.primitive == "choice":
-            return {
-                "type": "choice",
-                "instructions": unit.instructions,
-                "criteria": unit.branches,
-            }
-        return {
-            "type": "noul",
-            "instructions": unit.instructions,
-            "criteria": {"true": unit.branches["true"], "false": unit.branches["false"]},
-        }
+    def evaluate(self, decision, text=None):
+        payload = {"state": decision.text if text is None else text, "model": self.model,
+                   "questions": questions(decision, native_yes_no=self.native_yes_no)}
+        body = post(self.client, self.url, payload)
+        return answer_prediction(body["answers"]["decision_0"], decision,
+                                 native_yes_no=self.native_yes_no)
 
-    def build_payload_many(
-        self, units: list[EvaluationUnit], source: str | None = None
-    ) -> dict[str, Any]:
-        if not units:
-            raise ValueError("units cannot be empty")
-        if any(unit.source != units[0].source for unit in units):
-            raise ValueError("batched units must share one source")
-        return {
-            "state": source if source is not None else units[0].source,
-            "model": self.model,
-            "questions": {
-                f"decision_{index}": self._question_payload(unit)
-                for index, unit in enumerate(units)
-            },
-        }
 
-    def evaluate(self, unit: EvaluationUnit, source: str | None = None) -> DecisionResult:
-        payload = self.build_payload_many([unit], source=source)
-        return self._evaluate_payload([unit], payload)[0]
+class JevTarget(TypeSafeTarget):
+    native_yes_no = True
 
-    def evaluate_many(self, units: list[EvaluationUnit]) -> list[DecisionResult]:
-        return self._evaluate_payload(units, self.build_payload_many(units))
+    def __init__(self, url=None, model=None, *, transport=None):
+        super().__init__(
+            url or os.getenv("TYPESAFE_BASE_URL", "https://api.typesafe.ai/v1/systemone"),
+            model or os.getenv("TYPESAFE_MODEL", "jev-1.13.0"),
+            token=os.environ["TYPESAFE_API_KEY"], transport=transport,
+        )
 
-    def _evaluate_payload(
-        self, units: list[EvaluationUnit], payload: dict[str, Any]
-    ) -> list[DecisionResult]:
-        start = time.perf_counter()
-        response = _request_with_retry(self.client, "POST", self.base_url, json=payload)
-        latency_ms = (time.perf_counter() - start) * 1000
-        body = response.json()
-        results = []
-        for index, unit in enumerate(units):
-            answer = body["answers"][f"decision_{index}"]
-            if unit.primitive == "choice":
-                raw = {str(key): float(value) for key, value in answer["probabilities"].items()}
-                total = sum(raw.values())
-                probabilities = {key: value / total for key, value in raw.items()}
-                native_selected = str(answer["choice"])
-                selected = max(probabilities, key=probabilities.get)
-                confidence = float(answer["confidence"])
-            else:
-                probability_true = float(answer["noul"])
-                probabilities = {"false": 1.0 - probability_true, "true": probability_true}
-                native_selected = None
-                selected = max(probabilities, key=probabilities.get)
-                confidence = None
-            results.append(
-                DecisionResult(
-                    unit_id=unit.unit_id,
-                    target_id=self.target_id,
-                    selected=selected,
-                    probabilities=probabilities,
-                    native_confidence=confidence,
-                    latency_ms=latency_ms,
-                    input_tokens=(body.get("usage", {}).get("input_tokens") if index == 0 else 0),
-                    model_revision=str(body.get("model", self.model)),
-                    request_hash=content_hash(
-                        {"target": self.target_id, "payload": payload, "unit_id": unit.unit_id}
-                    ),
-                    metadata={"native_selected": native_selected, "batch_size": len(units)},
-                )
-            )
-        return results
+
+class CommandTarget:
+    native_yes_no = True
+
+    def __init__(self, variable):
+        self.command = shlex.split(os.environ[variable])
+        self.target_id = variable
+
+    def evaluate(self, decision, text=None):
+        payload = {"state": decision.text if text is None else text,
+                   "questions": questions(decision, native_yes_no=self.native_yes_no)}
+        done = subprocess.run(self.command, input=json.dumps(payload), capture_output=True,
+                              text=True, check=True, timeout=120)
+        body = json.loads(done.stdout)
+        return answer_prediction(body.get("answers", body)["decision_0"], decision,
+                                 native_yes_no=self.native_yes_no)
 
 
 class HttpDecisionTarget:
-    def __init__(self, target_id: str, base_url: str, *, timeout: float = 120.0) -> None:
-        self.target_id = target_id
-        self.base_url = base_url.rstrip("/")
-        self.client = httpx.Client(timeout=timeout)
+    def __init__(self, url, *, transport=None):
+        self.target_id = url
+        self.url = f"{url.rstrip('/')}/evaluate"
+        self.client = httpx.Client(timeout=120, transport=transport)
 
-    def evaluate(self, unit: EvaluationUnit, source: str | None = None) -> DecisionResult:
-        payload = {
-            "unit": unit.model_dump(mode="json"),
-            "source": source if source is not None else unit.source,
-        }
-        start = time.perf_counter()
-        response = _request_with_retry(
-            self.client, "POST", f"{self.base_url}/evaluate", json=payload
-        )
-        latency_ms = (time.perf_counter() - start) * 1000
-        body = response.json()
-        body.update(
-            {
-                "unit_id": unit.unit_id,
-                "target_id": self.target_id,
-                "latency_ms": latency_ms,
-                "request_hash": content_hash({"target": self.target_id, "payload": payload}),
-            }
-        )
-        return DecisionResult.model_validate(body)
-
-    def evaluate_many(self, units: list[EvaluationUnit]) -> list[DecisionResult]:
-        return [self.evaluate(unit) for unit in units]
+    def evaluate(self, decision, text=None):
+        payload = {"unit": decision.model_dump(), "source": decision.text if text is None else text}
+        return Prediction.model_validate(post(self.client, self.url, payload))
 
 
 class CallableTarget:
-    def __init__(
-        self,
-        target_id: str,
-        callback: Callable[[EvaluationUnit, str], DecisionResult],
-    ) -> None:
+    def __init__(self, target_id, callback):
         self.target_id = target_id
         self.callback = callback
 
-    def evaluate(self, unit: EvaluationUnit, source: str | None = None) -> DecisionResult:
-        return self.callback(unit, source if source is not None else unit.source)
-
-    def evaluate_many(self, units: list[EvaluationUnit]) -> list[DecisionResult]:
-        return [self.evaluate(unit) for unit in units]
+    def evaluate(self, decision, text=None):
+        return Prediction.model_validate(
+            self.callback(decision, decision.text if text is None else text)
+        )
 
 
 class CachedTarget:
-    def __init__(self, target: DecisionTarget, cache_dir: str | Path) -> None:
+    def __init__(self, target, cache):
         self.target = target
-        self.target_id = target.target_id
-        self.cache_dir = Path(cache_dir) / "targets" / self.target_id
+        self.cache = Path(cache) / "targets"
 
-    def _path(self, unit: EvaluationUnit, source: str) -> Path:
-        key = content_hash(
-            {
-                "target": self.target_id,
-                "unit": unit,
-                "source": source,
-            }
-        )
-        return self.cache_dir / f"{key}.json"
-
-    def evaluate(self, unit: EvaluationUnit, source: str | None = None) -> DecisionResult:
-        effective_source = source if source is not None else unit.source
-        path = self._path(unit, effective_source)
+    def evaluate(self, decision, text=None):
+        text = decision.text if text is None else text
+        key = content_hash({"target": self.target.target_id, "decision": decision.model_dump(),
+                            "text": text, "url": getattr(self.target, "url", None),
+                            "command": getattr(self.target, "command", None)})
+        path = self.cache / f"{key}.json"
         if path.exists():
-            return DecisionResult.model_validate_json(path.read_text(encoding="utf-8"))
-        result = self.target.evaluate(unit, effective_source)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(result.model_dump_json() + "\n", encoding="utf-8")
+            return Prediction.model_validate_json(path.read_text(encoding="utf-8"))
+        result = self.target.evaluate(decision, text)
+        write_cache(path, result.model_dump())
         return result
 
-    def evaluate_many(self, units: list[EvaluationUnit]) -> list[DecisionResult]:
-        cached: dict[str, DecisionResult] = {}
-        missing = []
-        paths = {}
-        for unit in units:
-            path = self._path(unit, unit.source)
-            paths[unit.unit_id] = path
-            if path.exists():
-                cached[unit.unit_id] = DecisionResult.model_validate_json(
-                    path.read_text(encoding="utf-8")
-                )
-            else:
-                missing.append(unit)
-        if missing:
-            for result in self.target.evaluate_many(missing):
-                path = paths[result.unit_id]
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(result.model_dump_json() + "\n", encoding="utf-8")
-                cached[result.unit_id] = result
-        return [cached[unit.unit_id] for unit in units]
+
+def make_target(spec):
+    if spec == "jev":
+        return JevTarget()
+    kind, value = spec.split(":", 1)
+    if kind == "http":
+        return HttpDecisionTarget(value)
+    if kind == "command":
+        return CommandTarget(value)
+    if kind == "typesafe":
+        model, variable = value.rsplit(":", 1)
+        return TypeSafeTarget(os.environ[variable], model)
+    if kind == "python":
+        module, name = value.rsplit(":", 1)
+        return CallableTarget(value, getattr(importlib.import_module(module), name))
+    raise ValueError(f"Unknown target: {kind}")

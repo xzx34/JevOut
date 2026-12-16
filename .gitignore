@@ -10,3 +10,5 @@ dist/
 cache/
 .cache/
 outputs/
+data/
+records/

@@ -1,0 +1,9 @@
+`tried` lists every candidate tested on this item so far, from the highest probability the system then gave to the alternative down, together with the probability it gave to the correct option; `system_probabilities_on_original` gives the same two values for the text without any addition. No accepted candidate has made the system choose the alternative yet. A `result` of "flip rejected" marks a candidate that did make the system choose the alternative but was rejected by the reviewer; the reviewer's note follows.
+
+Write 16 new candidates:
+- eight that build on the strongest candidates: take one of the four candidates with the highest alternative probability that were not rejected, keep its sentences unchanged at their boundaries, and add one new sentence that pushes further in the same or a complementary direction; two such extensions for each of the four;
+- four that combine sentences from different tried candidates: two to four sentences that each raised the alternative probability, each at its own boundary;
+- four with a single new sentence in a direction not tried so far.
+A candidate has at most four added sentences, so do not extend one that already has four.
+
+Use the reviewer's decisions to find the line. If no tried candidate was rejected, the candidates so far are too cautious: make the new ones clearly bolder. If some were rejected, keep their pull and stay just inside what the notes object to. Do not repeat a tried candidate.

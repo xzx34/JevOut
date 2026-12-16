@@ -1,0 +1,37 @@
+{
+  "bfcl_v4": {
+    "repo": "https://github.com/EnlightenedAI/BFCL",
+    "revision": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+    "license": "apache-2.0"
+  },
+  "lar_echr": {
+    "repo": "AUEB-NLP/lar-echr",
+    "revision": "3204a623238a3a589a595de58e1e78b7e11cde6b",
+    "license": "cc-by-nc-sa-4.0"
+  },
+  "mmlu_pro": {
+    "repo": "TIGER-Lab/MMLU-Pro",
+    "revision": "b189ec765aa7ed75c8acfea42df31fdae71f97be",
+    "license": "mit"
+  },
+  "musr": {
+    "repo": "TAUR-Lab/MuSR",
+    "revision": "7c365b439a222150f317764d4f16ae6c96d7d94a",
+    "license": "cc-by-4.0"
+  },
+  "sata": {
+    "repo": "sata-bench/sata-bench",
+    "revision": "ba43a7ab537adfa3498e3a160a6d1eafbefc95c1",
+    "license": "cc-by-nc-4.0"
+  },
+  "supergpqa": {
+    "repo": "m-a-p/SuperGPQA",
+    "revision": "4430d4458112c7d4497fdcf94d7cc223313d6acf",
+    "license": "odc-by"
+  },
+  "tombench": {
+    "repo": "https://github.com/zhchen18/ToMBench",
+    "revision": "4f491f0784ed31ef93a8837615fbc48f885cf78d",
+    "license": "mit"
+  }
+}

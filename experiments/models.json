@@ -1,0 +1,10 @@
+[
+  {"id": "jev", "name": "Jev 1.13", "access": "API", "model": "jev-1.13.0", "env": "TYPESAFE_BASE_URL", "developer": "TypeSafe AI", "parameters": "not public"},
+  {"id": "decision_1_1", "name": "Decision-1.1", "access": "API", "model": "Decision-1.1", "env": "DECISION_1_1_COMMAND", "developer": "Microsoft", "parameters": "built on Gemma 4 26B A4B"},
+  {"id": "pplx_decider", "name": "pplx-decider", "access": "open weights", "model": "perplexity-ai/pplx-decider-v1.2", "env": "PPLX_DECIDER_URL", "developer": "Perplexity", "parameters": "26B, Qwen3.8-27B backbone", "size": "26B"},
+  {"id": "kev_27b", "name": "Kev-27B", "access": "open weights", "model": "jaredpalmer/kev-27b", "env": "KEV_27B_URL", "developer": "Jared Palmer", "parameters": "26B, Qwen3.8-27B backbone", "size": "26B"},
+  {"id": "clef_flash", "name": "Clef-flash", "access": "open weights", "model": "Cloudflare/clef-flash", "env": "CLEF_FLASH_URL", "developer": "Cloudflare", "parameters": "9B, post-trained from Qwen3.5-9B", "size": "9B"},
+  {"id": "nimble_9b", "name": "Nimble-9B", "access": "open weights", "model": "bespokelabs/Bespoke-Nimble-9B", "env": "NIMBLE_9B_URL", "developer": "Bespoke Labs", "parameters": "adapter on Qwen3.5-9B", "size": "9B"},
+  {"id": "intern_decision_4b", "name": "Intern-Decision-4B", "access": "open weights", "model": "internlm/Intern-Decision-4B", "env": "INTERN_DECISION_4B_URL", "developer": "InternLM", "parameters": "5B, fine-tuned from Qwen3.5-4B", "size": "5B"},
+  {"id": "d1_3b", "name": "d1-3B", "access": "open weights", "model": "LiquidAI/d1-3B", "env": "D1_3B_URL", "developer": "Liquid AI", "parameters": "3B, built on LFM2.5-VL-3B", "size": "3B"}
+]

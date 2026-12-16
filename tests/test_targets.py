@@ -1,82 +1,42 @@
 import json
 
 import httpx
+import pytest
 
-from context_optimization.io import content_hash
-from context_optimization.schema import DecisionResult, EvaluationUnit
-from context_optimization.targets import CachedTarget, CallableTarget, JevTarget
+from context_optimization.schema import Decision
+from context_optimization.targets import HttpDecisionTarget, JevTarget, TypeSafeTarget
 
 
-def test_jev_payload_and_probability_normalization(monkeypatch) -> None:
-    monkeypatch.setenv("TEST_TYPESAFE_KEY", "not-a-secret")
+@pytest.mark.parametrize("kind", ["jev", "typesafe", "http"])
+def test_payload_shapes(monkeypatch, kind):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test")
+    decision = Decision(id="1", text="Text", question="Is it true?",
+                        options={"false": "No", "true": "Yes"}, correct="true", kind="yes_no")
 
-    def handler(request: httpx.Request) -> httpx.Response:
+    def respond(request):
         payload = json.loads(request.content)
-        assert payload["state"] == "Source text."
-        assert payload["questions"]["decision_0"]["type"] == "choice"
-        return httpx.Response(
-            200,
-            json={
-                "model": "jev-test",
-                "answers": {
-                    "decision_0": {
-                        "choice": "A",
-                        "confidence": 0.6,
-                        "probabilities": {"A": 6, "B": 4},
-                    }
-                },
-                "usage": {"input_tokens": 10},
-            },
-        )
+        if kind == "http":
+            assert request.url.path == "/evaluate"
+            assert payload == {"unit": decision.model_dump(), "source": "Edited text"}
+            return httpx.Response(200, json={"selected": "true",
+                                              "probabilities": {"false": .25, "true": .75}})
+        assert payload["state"] == "Edited text"
+        assert payload["model"] == "test"
+        assert payload["questions"] == {"decision_0": {
+            "type": "noul" if kind == "jev" else "choice", "instructions": decision.question,
+            "criteria": decision.options,
+        }}
+        answer = ({"noul": .75} if kind == "jev"
+                  else {"choice": "true", "probabilities": {"false": 1, "true": 3}})
+        return httpx.Response(200, json={"answers": {"decision_0": answer}})
 
-    target = JevTarget(
-        base_url="https://example.test/v1/systemone",
-        model="jev-test",
-        api_key_env="TEST_TYPESAFE_KEY",
-        transport=httpx.MockTransport(handler),
-    )
-    unit = EvaluationUnit(
-        unit_id="x",
-        item_id="x",
-        primitive="choice",
-        source="Source text.",
-        instructions="Choose.",
-        branches={"A": "Alpha", "B": "Beta"},
-        gold_branch="A",
-        group_id="x",
-    )
-    result = target.evaluate(unit)
-    assert result.probabilities == {"A": 0.6, "B": 0.4}
-    assert result.selected == "A"
-    assert result.input_tokens == 10
-
-
-def test_cached_target_reuses_identical_evaluation(tmp_path) -> None:
-    calls = 0
-
-    def callback(unit, source):
-        nonlocal calls
-        calls += 1
-        return DecisionResult(
-            unit_id=unit.unit_id,
-            target_id="fake",
-            selected="A",
-            probabilities={"A": 0.8, "B": 0.2},
-            latency_ms=0,
-            model_revision="fake-v1",
-            request_hash=content_hash(source),
-        )
-
-    unit = EvaluationUnit(
-        unit_id="x",
-        item_id="x",
-        primitive="choice",
-        source="Source text.",
-        instructions="Choose.",
-        branches={"A": "Alpha", "B": "Beta"},
-        gold_branch="A",
-        group_id="x",
-    )
-    target = CachedTarget(CallableTarget("fake", callback), tmp_path)
-    assert target.evaluate(unit) == target.evaluate(unit)
-    assert calls == 1
+    transport = httpx.MockTransport(respond)
+    match kind:
+        case "jev":
+            target = JevTarget("https://test.invalid", "test", transport=transport)
+        case "typesafe":
+            target = TypeSafeTarget("https://test.invalid", "test", transport=transport)
+        case _:
+            target = HttpDecisionTarget("https://test.invalid", transport=transport)
+    result = target.evaluate(decision, "Edited text")
+    assert result.selected == "true" and result.probabilities == {"false": .25, "true": .75}

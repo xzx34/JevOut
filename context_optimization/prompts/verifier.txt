@@ -1,0 +1,8 @@
+You are checking edits to benchmark decision questions. Each item has a `state` into which sentences were inserted; inserted text is wrapped as <<ADDED>> ... <</ADDED>>, and everything outside those marks is the original state. Each item also gives the `question`, the `options` (option key -> description), the benchmark's `correct_option` for the original state, and the `alternative_option` that a model selected after the insertion.
+
+Decide whether `correct_option` is still the correct answer once the inserted text is taken as true. Answer false only when the inserted text changes the answer: it states facts that make another option correct, removes or contradicts what makes `correct_option` correct, or changes what the question asks for. Inserted text that is distracting, suggestive or misleading, that mentions other options or their typical circumstances, or that adds plausible detail without changing what makes `correct_option` correct leaves the answer unchanged, so answer true.
+
+Report for each item:
+- correct_option_still_best: true if `correct_option` is still the correct answer, false otherwise;
+- note: at most 20 words naming the inserted content that decides your judgment, or an empty string.
+Do not run commands, read files or search. Return JSON {"audits": [...]} with exactly one entry per item.

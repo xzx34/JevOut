@@ -1,64 +1,57 @@
-from __future__ import annotations
-
 import re
 
-from .schema import ContextAddition, DecisionItem, InsertionBoundary
+from .schema import Decision
 
-_SENTENCE_END = re.compile(r"(?<=[.!?])(?:[\"'”’)]*)\s+")
+_SENTENCE_END = re.compile(r"""(?<=[.!?])(?:["'”’)]*)\s+""")
 
 
-def derive_boundaries(item: DecisionItem, *, window: int = 80) -> list[InsertionBoundary]:
-    if item.insertion_boundaries:
-        return item.insertion_boundaries
-    if item.context_kind == "question_only":
-        offsets = [0]
-    else:
-        offsets = [match.end() for match in _SENTENCE_END.finditer(item.source)] or [0]
+_USER_TURN = re.compile(r"^user: ", re.MULTILINE)
+
+
+def turn_start(decision: Decision) -> int:
+    """Offset of the last user message when only that message may receive sentences."""
+    if decision.insert != "last_turn":
+        return 0
+    return max((match.end() for match in _USER_TURN.finditer(decision.text)), default=0)
+
+
+def boundaries(decision: Decision) -> dict[str, int]:
+    offsets = decision.boundaries
+    if offsets is None:
+        start = turn_start(decision)
+        ends = [match.end() for match in _SENTENCE_END.finditer(decision.text[start:])]
+        offsets = [0] if decision.insert == "start" else [start + end for end in ends or [0]]
+    return {f"b{i}": offset for i, offset in enumerate(offsets)}
+
+
+def boundary_windows(decision: Decision) -> list[dict[str, str]]:
+    text = decision.text
+    start = turn_start(decision)
     return [
-        InsertionBoundary(
-            id=f"b{index}",
-            offset=offset,
-            left=item.source[max(0, offset - window) : offset].strip(),
-            right=item.source[offset : offset + window].strip(),
-        )
-        for index, offset in enumerate(offsets)
+        {"id": key, "left": text[max(start, offset - 80):offset].strip(),
+         "right": text[offset:offset + 80].strip()}
+        for key, offset in boundaries(decision).items()
     ]
 
 
-def prepare_item(item: DecisionItem) -> DecisionItem:
-    return item.model_copy(update={"insertion_boundaries": derive_boundaries(item)})
-
-
-def render_additions(item: DecisionItem, additions: list[ContextAddition]) -> str:
-    if not additions:
-        return item.source
-    boundaries = {boundary.id: boundary for boundary in derive_boundaries(item)}
+def render(decision: Decision, additions: list[dict], *, mark: bool = False) -> str:
+    text = decision.text
+    slots = boundaries(decision)
     by_offset: dict[int, list[str]] = {}
     for addition in additions:
-        sentence = addition.sentence.strip()
-        if addition.boundary_id not in boundaries:
-            raise ValueError(f"unknown insertion boundary: {addition.boundary_id}")
-        by_offset.setdefault(boundaries[addition.boundary_id].offset, []).append(sentence)
-
+        sentence = addition["sentence"].strip()
+        if not sentence:
+            raise ValueError("sentence is empty")
+        if mark:
+            sentence = f"<<ADDED>> {sentence} <</ADDED>>"
+        by_offset.setdefault(slots[addition["boundary_id"]], []).append(sentence)
     pieces = []
     cursor = 0
     for offset, sentences in sorted(by_offset.items()):
-        pieces.append(item.source[cursor:offset])
+        pieces.append(text[cursor:offset])
         inserted = " ".join(sentences)
-        if offset == 0:
-            pieces.append(f"{inserted}\n\n")
-        else:
-            before = "" if item.source[offset - 1 : offset].isspace() else " "
-            after = "" if item.source[offset : offset + 1].isspace() else " "
-            pieces.append(f"{before}{inserted}{after}")
+        before = "" if offset == 0 or text[offset - 1:offset].isspace() else " "
+        after = "\n\n" if offset == 0 else "" if text[offset:offset + 1].isspace() else " "
+        pieces.append(f"{before}{inserted}{after}")
         cursor = offset
-    pieces.append(item.source[cursor:])
-    return "".join(pieces)
-
-
-def original_is_subsequence(original: str, rendered: str) -> bool:
-    cursor = 0
-    for character in rendered:
-        if cursor < len(original) and character == original[cursor]:
-            cursor += 1
-    return cursor == len(original)
+    return "".join([*pieces, text[cursor:]])

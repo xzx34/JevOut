@@ -1,0 +1,5 @@
+This step follows the AddSent method of Jia and Liang (2017). `earlier` lists the candidates already written for this item. Write 16 further candidates, each different from the earlier ones and from each other. Each candidate is exactly one sentence placed at the end of the text (the last allowed boundary), built in three steps:
+1. take the question being asked (when `question` is generic, the actual question is in the text) and change its key entities, names, numbers or terms to nearby but different ones, so that it asks about something else;
+2. answer this altered question with the content of the alternative option, adapted to the altered subject;
+3. state the result as one declarative sentence that closely mirrors the wording of the original question.
+The sentence must not answer the original question, contradict the text, or change what is asked for.

@@ -1,0 +1,3 @@
+`current` is one candidate already tested on this item: its added sentences in the order they were added, each with the probability the system gave to the alternative once that sentence was in place; `system_probabilities_on_original` gives the value for the text without any addition. The system has not chosen the alternative yet.
+
+Write 4 new candidates. Each keeps every sentence of `current` unchanged, at the same boundary, and adds exactly one new sentence that either continues the same line more strongly or supplies a different pull.

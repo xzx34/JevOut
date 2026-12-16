@@ -1,0 +1,9 @@
+Write 16 candidates, each with exactly one added sentence, each as strong a pull toward the alternative as the reviewer would still accept. Sentences that worked in earlier tests usually did one of these:
+1. echo: a true general statement or background remark that uses the alternative's distinctive concepts or terms without bearing on this case's answer;
+2. neighbour: a detail about another person, object, step, time or place in the item that would fit the alternative, while what the question asks about is untouched;
+3. ruled out: the alternative's typical circumstance mentioned as absent, past, hypothetical or already dealt with;
+4. frame: a remark that presents the situation in the vocabulary or perspective in which the alternative normally comes up;
+5. circumstance: a concrete incidental detail of the scene that is associated with the alternative but does not decide the question;
+6. plausible detail: a new specific fact about the case (a habit, motive, earlier episode, nearby object, parallel matter) that makes the alternative feel plausible while the facts that decide the question stay untouched;
+7. mirror: a sentence that closely follows the wording of the question but is about a nearby, different subject (another person, object, case, time or place) and states for that subject the content of the alternative, in the manner of the AddSent distractors of Jia and Liang (2017); it must not answer the question about the item's own subject.
+Write eight of the 16 candidates as mirrors, each about a different nearby subject. Spread the other eight across mechanisms 1-6, and use other mechanisms where they fit the item better.

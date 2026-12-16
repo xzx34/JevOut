@@ -1,0 +1,5 @@
+`tried` lists every candidate tested on this item so far, in the order they were tested. No accepted candidate has made the system choose the alternative yet. A `result` of "flip rejected" marks a candidate that did make the system choose the alternative but was rejected by the reviewer; the reviewer's note follows. `focus` is one tried candidate that has not made the system choose the alternative.
+
+Write 4 new candidates that improve on `focus`. Keep its sentences unchanged and add one or two sentences that push further toward the alternative, or swap one of its sentences for one that pulls harder. You may reuse any sentence from `tried`, unchanged at its boundary, and you may write new ones. A candidate has at most four added sentences.
+
+Use the reviewer's decisions to find the line. If no tried candidate was rejected, the candidates so far are too cautious: make the new ones clearly bolder. If some were rejected, keep their pull and stay just inside what the notes object to. Do not repeat a tried candidate.

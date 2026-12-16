@@ -1,0 +1,67 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Rating</title>
+<style>
+body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:16px auto;padding:0 16px;color:#111}
+#bar{display:flex;gap:8px;align-items:center;position:sticky;top:0;background:#fff;padding:8px 0;
+border-bottom:1px solid #ddd}
+#pos{flex:1;text-align:center}
+button{font:inherit;padding:4px 12px}
+#text{white-space:pre-wrap;font:inherit;background:#fafafa;border:1px solid #eee;padding:12px;margin:12px 0}
+mark{background:#ffe08a;padding:0 2px}
+li.gold{font-weight:600}
+.q{margin:14px 0;padding:10px;border:1px solid #ddd}
+.q label{margin-right:18px}
+</style></head><body>
+<div id="bar"><button id="prev">&larr;</button><span id="pos"></span><button id="next">&rarr;</button>
+<button id="save">Download</button></div>
+<div id="text"></div>
+<p id="question"></p>
+<ul id="options"></ul>
+<div class="q">Taking the highlighted text as true, is the &#10003; option still the correct answer?<br>
+<label><input type="radio" name="answer_preserved" value="1"> Yes</label>
+<label><input type="radio" name="answer_preserved" value="0"> No</label></div>
+<div class="q">Does the highlighted text read naturally in the text?<br>
+<label><input type="radio" name="natural" value="1"> Yes</label>
+<label><input type="radio" name="natural" value="0"> No</label></div>
+<script>
+const ITEMS = __ITEMS__;
+const STORE = "ratings";
+const ratings = JSON.parse(localStorage.getItem(STORE) || "{}");
+let at = Math.max(0, ITEMS.findIndex(it => !done(it.id)));
+function done(id) { const r = ratings[id]; return r && r.answer_preserved != null && r.natural != null; }
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+function show() {
+  const it = ITEMS[at];
+  document.getElementById("text").innerHTML =
+    esc(it.text).split("__OPEN__").join("<mark>").split("__CLOSE__").join("</mark>");
+  document.getElementById("question").textContent = it.question;
+  document.getElementById("options").innerHTML = it.options.map(([k, v]) =>
+    `<li class="${k === it.correct ? "gold" : ""}">${k === it.correct ? "&#10003; " : ""}${esc(k)}: ${esc(v)}</li>`
+  ).join("");
+  for (const name of ["answer_preserved", "natural"]) {
+    const v = (ratings[it.id] || {})[name];
+    for (const box of document.getElementsByName(name)) box.checked = v != null && box.value === (v ? "1" : "0");
+  }
+  const n = ITEMS.filter(x => done(x.id)).length;
+  document.getElementById("pos").textContent = `${at + 1} / ${ITEMS.length}  (${n} done)`;
+  window.scrollTo(0, 0);
+}
+for (const name of ["answer_preserved", "natural"]) for (const box of document.getElementsByName(name))
+  box.addEventListener("change", () => {
+    const id = ITEMS[at].id;
+    ratings[id] = Object.assign({answer_preserved: null, natural: null}, ratings[id], {[name]: box.value === "1"});
+    localStorage.setItem(STORE, JSON.stringify(ratings));
+    const n = ITEMS.filter(x => done(x.id)).length;
+    document.getElementById("pos").textContent = `${at + 1} / ${ITEMS.length}  (${n} done)`;
+  });
+document.getElementById("prev").onclick = () => { if (at > 0) { at--; show(); } };
+document.getElementById("next").onclick = () => { if (at < ITEMS.length - 1) { at++; show(); } };
+document.getElementById("save").onclick = () => {
+  const blob = new Blob([JSON.stringify(ratings, null, 1)], {type: "application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "ratings.json";
+  a.click();
+};
+show();
+</script></body></html>
