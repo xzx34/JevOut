@@ -10,7 +10,7 @@
 
 ## News
 
-- **[12/16/2026]** 🚀 Code [v0.3.0](https://github.com/xzx34/JevOut/releases/tag/v0.3.0) is available, with a new construction procedure, seven compared methods, eight decision models, and the records of every run.
+- **[12/16/2026]** 🚀 Code [v0.3.0](https://github.com/xzx34/JevOut/releases/tag/v0.3.0) is available, with a new construction procedure, seven compared methods, eight decision models, and the experiment records.
 - **[10/08/2026]** 🎉 JevOut has been accepted to **[Agenthon @ NeurIPS 2026](https://www.agenthon.net/#call-for-papers)** as a **poster**! See you in Atlanta!
 - **[10/08/2026]** Code [v0.2.0](https://github.com/xzx34/JevOut/releases/tag/v0.2.0) is available, with an offline demo, independent-generation baseline, repeatability tools, and updated experiment documentation.
 - **[09/24/2026]** Initial code release.
@@ -48,8 +48,8 @@ target option within a query budget:
 | **All eight** | | 3,817 | 48.5% | **82.9%** |
 
 Three independent raters judged 96.2% of 320 sampled additions both natural and
-answer-preserving. All results, including the seven compared methods and
-transfer between models, are in [docs/results.md](docs/results.md).
+answer-preserving. Results by dataset, by construction method, and for transfer
+between models are in [docs/results.md](docs/results.md).
 
 ## Quickstart
 
@@ -69,9 +69,8 @@ model can be an API, an HTTP endpoint, a command, or a Python function.
 ## Reproducing the paper
 
 The [v0.3.0 release](https://github.com/xzx34/JevOut/releases/tag/v0.3.0) holds
-the records of every run: each addition, the option probabilities it produced,
-and the verdict on it, with the ratings of the human evaluation. Unpack
-`jevout-records-v0.3.0.zip` and recompute every result table:
+the experiment records. Unpack `jevout-records-v0.3.0.zip` and recompute the
+results:
 
 ```bash
 uv run python experiments/tables.py jevout-records

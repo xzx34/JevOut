@@ -46,6 +46,4 @@ Extract `jevout-records-v0.3.0.zip` and pass the extracted records directory to 
 uv run python experiments/tables.py path/to/jevout-records
 ```
 
-This writes [docs/results.md](../docs/results.md), including the scores of the human evaluation.
-[human_eval.py](human_eval.py) holds the scorer and builds the page on which the raters worked
-from [rating_page.html](rating_page.html).
+This writes [docs/results.md](../docs/results.md).

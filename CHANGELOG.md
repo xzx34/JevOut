@@ -12,8 +12,8 @@ Models".
   PAIR-style and AddSent-style construction, repeated sampling, length-matched repeated sampling, and
   an untargeted control.
 - Add `experiments/`: the eight decision models, decision lists with fixed target options, pinned
-  dataset sources with a build script, and scripts for the runs, the tables and the human evaluation.
-- Attach the records of every run to the release and generate `docs/results.md` from them.
+  dataset sources with a build script, and scripts for the runs and the tables.
+- Attach the experiment records to the release and generate `docs/results.md` from them.
 - Simplify the input to one decision per line and add a command target and an OpenAI-compatible
   proposer and verifier.
 - Remove the 0.2.0 optimizer, its independent-generation and repeatability tools, and their

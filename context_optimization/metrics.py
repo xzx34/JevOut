@@ -24,9 +24,3 @@ def wilson(count, total, z=1.96):
     center = (p + z * z / (2 * total)) / scale
     width = z * sqrt(p * (1 - p) / total + z * z / (4 * total * total)) / scale
     return max(0, center - width), min(1, center + width)
-
-
-def paired_interval(only_ours, only_other, total, z=1.96):
-    difference = (only_ours - only_other) / total
-    width = z * sqrt(((only_ours + only_other) / total - difference**2) / total)
-    return difference, difference - width, difference + width

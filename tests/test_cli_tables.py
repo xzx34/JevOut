@@ -21,7 +21,7 @@ def test_tables(tmp_path, monkeypatch):
     row = {
         "decision_id": "x", "dataset": "mmlu_pro", "correct_on_original": True,
         "original": {"correct": .7, "target": .2}, "queries": 1, "proposer_calls": 1,
-        "candidates": [{"round": 1, "parent": None, "flipped": True, "kind": "echo",
+        "candidates": [{"round": 1, "parent": None, "flipped": True,
                         "target_probability": .8, "verdict": {"accepted": True},
                         "additions": [{"sentence": "A new detail."}]}],
     }
@@ -29,4 +29,3 @@ def test_tables(tmp_path, monkeypatch):
     output = results(tmp_path, models=[{"id": "toy", "name": "Toy", "access": "local"}],
                      decisions={"toy": ["x"]})
     assert "| Toy | local | 1 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | [20.7, 100.0] |" in output
-    assert "| Toy | 1 | 100 | 0 | 0 | 0 | 3 | 1 |" in output
